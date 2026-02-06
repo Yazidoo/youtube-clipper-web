@@ -7,6 +7,7 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import Dashboard from "./pages/Dashboard";
 import ProjectDetail from "./pages/ProjectDetail";
+import Settings from "./pages/Settings";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -15,6 +16,7 @@ function Router() {
       <Route path={"\u002F"} component={Home} />
       <Route path={"\u002Fdashboard"} component={Dashboard} />
       <Route path={"\u002Fproject\u002F:projectId"} component={ProjectDetail} />
+      <Route path={"\u002Fsettings"} component={Settings} />
       <Route path={"\u002F404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />

@@ -64,6 +64,13 @@ export default function Home() {
               <Button
                 variant="outline"
                 size="sm"
+                onClick={() => setLocation("/settings")}
+              >
+                ⚙️ الإعدادات
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setLocation("/dashboard")}
               >
                 لوحة التحكم
