@@ -1,0 +1,41 @@
+[build]
+  command = "pnpm build"
+  functions = "dist"
+  publish = "dist/public"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "SAMEORIGIN"
+    X-Content-Type-Options = "nosniff"
+    X-XSS-Protection = "1; mode=block"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+# Cache static assets
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Don't cache HTML
+[[headers]]
+  for = "/*.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# Environment variables for Netlify
+[env]
+  DATABASE_URL = "mysql://..."
+  JWT_SECRET = "your-secret-key"
+  VITE_APP_ID = "your-app-id"
+  OAUTH_SERVER_URL = "https://api.manus.im"
+  VITE_OAUTH_PORTAL_URL = "https://auth.manus.im"
+  BUILT_IN_FORGE_API_URL = "https://api.manus.im"
+  BUILT_IN_FORGE_API_KEY = "your-api-key"
+  VITE_FRONTEND_FORGE_API_URL = "https://api.manus.im"
+  VITE_FRONTEND_FORGE_API_KEY = "your-frontend-key"

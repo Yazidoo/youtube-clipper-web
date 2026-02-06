@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, projects, chapters, clippedVideos, subtitles, contentSummaries, processingLogs } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +89,217 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+// ===== Project Queries =====
+
+export async function createProject(userId: number, youtubeUrl: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.insert(projects).values({
+    userId,
+    youtubeUrl,
+    status: "pending",
+  });
+
+  return result;
+}
+
+export async function getProjectById(projectId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.select().from(projects).where(eq(projects.id, projectId)).limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+
+export async function getUserProjects(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.select().from(projects).where(eq(projects.userId, userId));
+}
+
+export async function updateProjectStatus(projectId: number, status: "pending" | "downloading" | "analyzing" | "processing" | "completed" | "failed", errorMessage?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const updateData: any = { status };
+  if (errorMessage) updateData.errorMessage = errorMessage;
+
+  return db.update(projects).set(updateData).where(eq(projects.id, projectId));
+}
+
+export async function updateProjectMetadata(projectId: number, metadata: {
+  videoTitle?: string;
+  videoDescription?: string;
+  videoDuration?: number;
+  videoThumbnailUrl?: string;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.update(projects).set(metadata).where(eq(projects.id, projectId));
+}
+
+// ===== Chapter Queries =====
+
+export async function createChapters(projectId: number, chapterList: Array<{
+  title: string;
+  description?: string;
+  startTime: number;
+  endTime: number;
+  order: number;
+}>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.insert(chapters).values(
+    chapterList.map(ch => ({
+      projectId,
+      ...ch,
+      selected: true,
+    }))
+  );
+}
+
+export async function getProjectChapters(projectId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.select().from(chapters).where(eq(chapters.projectId, projectId));
+}
+
+export async function updateChapterSelection(chapterId: number, selected: boolean) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.update(chapters).set({ selected }).where(eq(chapters.id, chapterId));
+}
+
+// ===== Clipped Video Queries =====
+
+export async function createClippedVideo(projectId: number, chapterId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.insert(clippedVideos).values({
+    projectId,
+    chapterId,
+    status: "pending",
+  });
+}
+
+export async function getChapterClippedVideo(chapterId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.select().from(clippedVideos).where(eq(clippedVideos.chapterId, chapterId)).limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+
+export async function updateClippedVideoStatus(videoId: number, status: "pending" | "clipping" | "burning" | "completed" | "failed", errorMessage?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const updateData: any = { status };
+  if (errorMessage) updateData.errorMessage = errorMessage;
+
+  return db.update(clippedVideos).set(updateData).where(eq(clippedVideos.id, videoId));
+}
+
+export async function updateClippedVideoUrls(videoId: number, originalClipUrl?: string, withSubtitlesUrl?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const updateData: any = {};
+  if (originalClipUrl) updateData.originalClipUrl = originalClipUrl;
+  if (withSubtitlesUrl) updateData.withSubtitlesUrl = withSubtitlesUrl;
+
+  return db.update(clippedVideos).set(updateData).where(eq(clippedVideos.id, videoId));
+}
+
+// ===== Subtitle Queries =====
+
+export async function createSubtitle(projectId: number, language: string, chapterId?: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.insert(subtitles).values({
+    projectId,
+    chapterId,
+    language,
+    status: "pending",
+  });
+}
+
+export async function getProjectSubtitles(projectId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.select().from(subtitles).where(eq(subtitles.projectId, projectId));
+}
+
+export async function updateSubtitleStatus(subtitleId: number, status: "pending" | "extracting" | "translating" | "completed" | "failed", errorMessage?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const updateData: any = { status };
+  if (errorMessage) updateData.errorMessage = errorMessage;
+
+  return db.update(subtitles).set(updateData).where(eq(subtitles.id, subtitleId));
+}
+
+export async function updateSubtitleContent(subtitleId: number, rawContent: string, srtFileUrl?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const updateData: any = { rawContent };
+  if (srtFileUrl) updateData.srtFileUrl = srtFileUrl;
+
+  return db.update(subtitles).set(updateData).where(eq(subtitles.id, subtitleId));
+}
+
+// ===== Content Summary Queries =====
+
+export async function createContentSummary(projectId: number, chapterId: number, platform: string, content: string, hashtags?: string, keywords?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.insert(contentSummaries).values({
+    projectId,
+    chapterId,
+    platform,
+    content,
+    hashtags,
+    keywords,
+  });
+}
+
+export async function getChapterContentSummaries(chapterId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.select().from(contentSummaries).where(eq(contentSummaries.chapterId, chapterId));
+}
+
+// ===== Processing Log Queries =====
+
+export async function createProcessingLog(projectId: number, step: string, status: "started" | "completed" | "failed", message?: string, duration?: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.insert(processingLogs).values({
+    projectId,
+    step,
+    status,
+    message,
+    duration,
+  });
+}
+
+export async function getProjectProcessingLogs(projectId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.select().from(processingLogs).where(eq(processingLogs.projectId, projectId));
+}
