@@ -12,6 +12,8 @@ import {
   Copy,
   Eye,
   EyeOff,
+  Shield,
+  Zap,
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
@@ -32,7 +34,7 @@ export default function Settings() {
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-slate-950 to-slate-900 flex items-center justify-center">
         <Card className="bg-slate-800 border-slate-700 p-8 text-center">
           <p className="text-slate-300 mb-4">يرجى تسجيل الدخول</p>
           <Button onClick={() => setLocation("/")}>العودة</Button>
@@ -56,15 +58,15 @@ export default function Settings() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
-      {/* Background Elements */}
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white">
+      {/* Animated Background */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-96 bg-blue-500/20 rounded-full blur-3xl opacity-20" />
         <div className="absolute bottom-0 right-0 w-96 h-96 bg-cyan-500/20 rounded-full blur-3xl opacity-20" />
       </div>
 
       {/* Header */}
-      <header className="relative border-b border-slate-700/50 backdrop-blur-md bg-slate-900/50 sticky top-0 z-40">
+      <header className="relative border-b border-slate-800/50 backdrop-blur-md bg-slate-950/50 sticky top-0 z-40">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <Button
             variant="ghost"
@@ -84,18 +86,18 @@ export default function Settings() {
         <div className="space-y-6">
           {/* Success Message */}
           {saved && (
-            <Card className="bg-green-500/10 border-green-500/50 p-4 flex items-center gap-3 animate-in">
+            <Card className="bg-gradient-to-r from-green-500/10 to-emerald-500/10 border-green-500/50 p-4 flex items-center gap-3 animate-in">
               <CheckCircle2 className="w-5 h-5 text-green-400 flex-shrink-0" />
               <p className="text-green-300">تم حفظ الإعدادات بنجاح!</p>
             </Card>
           )}
 
           {/* Google Gemini API */}
-          <Card className="bg-slate-800/50 border-slate-700 p-8 hover:border-cyan-500/50 transition">
+          <Card className="bg-gradient-to-br from-slate-800/50 to-slate-900/50 border-slate-700 p-8 hover:border-cyan-500/50 transition-all duration-300">
             <div className="space-y-6">
               <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-blue-500/20 to-cyan-500/20 flex items-center justify-center flex-shrink-0">
-                  <Info className="w-6 h-6 text-cyan-400" />
+                <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-blue-500/20 to-cyan-500/20 flex items-center justify-center flex-shrink-0 border border-blue-500/50">
+                  <Zap className="w-6 h-6 text-cyan-400" />
                 </div>
                 <div>
                   <h2 className="text-xl font-bold text-white">Google Gemini API</h2>
@@ -106,8 +108,11 @@ export default function Settings() {
               </div>
 
               <div className="bg-slate-900/50 p-4 rounded-lg space-y-3 text-sm border border-slate-700">
-                <p className="text-slate-300 font-semibold">الخطوات:</p>
-                <ol className="list-decimal list-inside space-y-2 text-slate-400">
+                <p className="text-slate-300 font-semibold flex items-center gap-2">
+                  <Info className="w-4 h-4 text-blue-400" />
+                  الخطوات:
+                </p>
+                <ol className="list-decimal list-inside space-y-2 text-slate-400 ml-2">
                   <li>
                     اذهب إلى{" "}
                     <a
@@ -137,13 +142,13 @@ export default function Settings() {
                     onChange={(e) =>
                       setSettings({ ...settings, geminiApiKey: e.target.value })
                     }
-                    className="bg-slate-900 border-slate-700 text-white placeholder:text-slate-600 pr-10"
+                    className="bg-slate-900 border-slate-700 text-white placeholder:text-slate-600 pr-10 focus:border-cyan-500/50"
                   />
                   <button
                     onClick={() =>
                       setShowKeys({ ...showKeys, gemini: !showKeys.gemini })
                     }
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-300"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-300 transition"
                   >
                     {showKeys.gemini ? (
                       <EyeOff className="w-4 h-4" />
@@ -168,11 +173,11 @@ export default function Settings() {
           </Card>
 
           {/* Supabase Storage */}
-          <Card className="bg-slate-800/50 border-slate-700 p-8 hover:border-cyan-500/50 transition">
+          <Card className="bg-gradient-to-br from-slate-800/50 to-slate-900/50 border-slate-700 p-8 hover:border-cyan-500/50 transition-all duration-300">
             <div className="space-y-6">
               <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-blue-500/20 to-cyan-500/20 flex items-center justify-center flex-shrink-0">
-                  <Info className="w-6 h-6 text-cyan-400" />
+                <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-emerald-500/20 to-teal-500/20 flex items-center justify-center flex-shrink-0 border border-emerald-500/50">
+                  <Shield className="w-6 h-6 text-emerald-400" />
                 </div>
                 <div>
                   <h2 className="text-xl font-bold text-white">Supabase Storage</h2>
@@ -183,8 +188,11 @@ export default function Settings() {
               </div>
 
               <div className="bg-slate-900/50 p-4 rounded-lg space-y-3 text-sm border border-slate-700">
-                <p className="text-slate-300 font-semibold">الخطوات:</p>
-                <ol className="list-decimal list-inside space-y-2 text-slate-400">
+                <p className="text-slate-300 font-semibold flex items-center gap-2">
+                  <Info className="w-4 h-4 text-emerald-400" />
+                  الخطوات:
+                </p>
+                <ol className="list-decimal list-inside space-y-2 text-slate-400 ml-2">
                   <li>
                     اذهب إلى{" "}
                     <a
@@ -215,12 +223,12 @@ export default function Settings() {
                       onChange={(e) =>
                         setSettings({ ...settings, supabaseUrl: e.target.value })
                       }
-                      className="bg-slate-900 border-slate-700 text-white placeholder:text-slate-600 pr-10"
+                      className="bg-slate-900 border-slate-700 text-white placeholder:text-slate-600 pr-10 focus:border-cyan-500/50"
                     />
                     {settings.supabaseUrl && (
                       <button
                         onClick={() => copyToClipboard(settings.supabaseUrl)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-300"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-300 transition"
                       >
                         <Copy className="w-4 h-4" />
                       </button>
@@ -243,7 +251,7 @@ export default function Settings() {
                           supabaseAnonKey: e.target.value,
                         })
                       }
-                      className="bg-slate-900 border-slate-700 text-white placeholder:text-slate-600 pr-10"
+                      className="bg-slate-900 border-slate-700 text-white placeholder:text-slate-600 pr-10 focus:border-cyan-500/50"
                     />
                     <button
                       onClick={() =>
@@ -252,7 +260,7 @@ export default function Settings() {
                           supabase: !showKeys.supabase,
                         })
                       }
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-300"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-300 transition"
                     >
                       {showKeys.supabase ? (
                         <EyeOff className="w-4 h-4" />
@@ -279,8 +287,11 @@ export default function Settings() {
 
           {/* Free Tier Benefits */}
           <Card className="bg-gradient-to-r from-green-500/10 to-emerald-500/10 border-green-500/50 p-6">
-            <h3 className="font-bold text-white mb-3">✨ المزايا المجانية</h3>
-            <ul className="space-y-2 text-sm text-slate-300">
+            <h3 className="font-bold text-white mb-4 flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5 text-green-400" />
+              المزايا المجانية
+            </h3>
+            <ul className="space-y-3 text-sm text-slate-300">
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-green-400 flex-shrink-0" />
                 Google Gemini: 60 استدعاء/دقيقة (كافي للمشروع)
@@ -307,7 +318,7 @@ export default function Settings() {
           {/* Save Button */}
           <Button
             onClick={handleSave}
-            className="w-full bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
+            className="w-full bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 py-6 text-lg font-semibold"
             size="lg"
           >
             <Save className="w-4 h-4 mr-2" />
@@ -318,7 +329,7 @@ export default function Settings() {
           <Card className="bg-yellow-500/10 border-yellow-500/50 p-4 flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-yellow-400 mt-0.5 flex-shrink-0" />
             <div className="text-sm text-yellow-300">
-              <p className="font-semibold mb-1">تحذير أمان:</p>
+              <p className="font-semibold mb-1">⚠️ تحذير أمان:</p>
               <p>
                 لا تشارك مفاتيح API الخاصة بك مع أحد. يتم حفظها محلياً في متصفحك فقط.
               </p>
