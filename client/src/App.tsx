@@ -5,18 +5,14 @@ import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
-import Dashboard from "./pages/Dashboard";
-import ProjectDetail from "./pages/ProjectDetail";
-import Settings from "./pages/Settings";
+import ProcessVideo from "./pages/ProcessVideo";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
     <Switch>
       <Route path={"\u002F"} component={Home} />
-      <Route path={"\u002Fdashboard"} component={Dashboard} />
-      <Route path={"\u002Fproject\u002F:projectId"} component={ProjectDetail} />
-      <Route path={"\u002Fsettings"} component={Settings} />
+      <Route path={"\u002Fproject\u002F:projectId"} component={ProcessVideo} />
       <Route path={"\u002F404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />
@@ -33,7 +29,7 @@ function App() {
   return (
     <ErrorBoundary>
       <ThemeProvider
-        defaultTheme="light"
+        defaultTheme="dark"
         // switchable
       >
         <TooltipProvider>
