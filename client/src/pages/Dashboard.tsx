@@ -235,7 +235,7 @@ export default function Dashboard() {
                         </div>
 
                         <p className="text-slate-400 text-sm mb-3 line-clamp-2">
-                          {project.videoDescription || "بدون وصف"}
+                          مشروع معالجة فيديو
                         </p>
 
                         <div className="flex flex-wrap items-center gap-4 text-sm text-slate-400">
@@ -243,20 +243,9 @@ export default function Dashboard() {
                             <Calendar className="w-4 h-4" />
                             {new Date(project.createdAt).toLocaleDateString("ar-SA")}
                           </div>
-
-                          {project.videoDuration && (
-                            <div className="flex items-center gap-1 hover:text-slate-300 transition">
-                              <Clock className="w-4 h-4" />
-                              {Math.floor(project.videoDuration / 60)} دقيقة
-                            </div>
-                          )}
                         </div>
 
-                        {project.errorMessage && (
-                          <div className="mt-3 text-xs text-red-400 bg-red-400/10 border border-red-400/50 p-3 rounded-lg">
-                            {project.errorMessage}
-                          </div>
-                        )}
+                        {/* Error message if any - commented out */}
                       </div>
 
                       {/* Right Actions */}
@@ -298,16 +287,7 @@ export default function Dashboard() {
                       </div>
                     </div>
 
-                    {/* Thumbnail */}
-                    {project.videoThumbnailUrl && (
-                      <div className="mt-4 -mx-6 -mb-6 h-32 overflow-hidden rounded-b-lg">
-                        <img
-                          src={project.videoThumbnailUrl}
-                          alt={project.videoTitle || "thumbnail"}
-                          className="w-full h-full object-cover opacity-40 group-hover:opacity-60 transition-opacity duration-300"
-                        />
-                      </div>
-                    )}
+                    {/* Thumbnail - commented out */}
                   </div>
                 </Card>
               ))}

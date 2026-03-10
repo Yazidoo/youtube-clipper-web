@@ -1,16 +1,19 @@
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
+import { publicProcedure, router, protectedProcedure } from "./_core/trpc";
 import { z } from "zod";
-import * as db from "./db";
-import { analyzeSubtitlesForChapters, generateContentSummary, translateSubtitlesBatch } from "./services/aiService";
-import { parseSRT, mergeBilingualSubtitles, bilingualToSRT } from "./services/subtitleService";
+import { getDb, upsertUser, getUserByOpenId } from "./db";
+import videoProcessor from "./services/videoProcessor";
+import aiService from "./services/aiServiceLocal";
+import storageService from "./services/storageService";
+import { TRPCError } from "@trpc/server";
 
 export const appRouter = router({
   system: systemRouter,
+
   auth: router({
-    me: publicProcedure.query(opts => opts.ctx.user),
+    me: publicProcedure.query((opts) => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
@@ -20,257 +23,319 @@ export const appRouter = router({
     }),
   }),
 
-  // ===== Project Routes =====
+  // Projects Router
   projects: router({
-    /**
-     * Create a new YouTube clipping project
-     */
-    create: protectedProcedure
-      .input(z.object({
-        youtubeUrl: z.string().url(),
-      }))
-      .mutation(async ({ input, ctx }) => {
-        const result = await db.createProject(ctx.user.id, input.youtubeUrl);
-        return { projectId: (result as any).insertId };
-      }),
-
-    /**
-     * Get all projects for the current user
-     */
-    list: protectedProcedure
-      .query(async ({ ctx }) => {
-        return db.getUserProjects(ctx.user.id);
-      }),
-
-    /**
-     * Get a specific project by ID
-     */
-    getById: protectedProcedure
-      .input(z.object({
-        projectId: z.number(),
-      }))
-      .query(async ({ input }) => {
-        return db.getProjectById(input.projectId);
-      }),
-
-    /**
-     * Update project status
-     */
-    updateStatus: protectedProcedure
-      .input(z.object({
-        projectId: z.number(),
-        status: z.enum(["pending", "downloading", "analyzing", "processing", "completed", "failed"]),
-        errorMessage: z.string().optional(),
-      }))
+    create: publicProcedure
+      .input(
+        z.object({
+          youtubeUrl: z.string().url(),
+        })
+      )
       .mutation(async ({ input }) => {
-        return db.updateProjectStatus(input.projectId, input.status, input.errorMessage);
-      }),
-  }),
-
-  // ===== Chapter Routes =====
-  chapters: router({
-    /**
-     * Create chapters from AI analysis
-     */
-    create: protectedProcedure
-      .input(z.object({
-        projectId: z.number(),
-        subtitleContent: z.string(),
-        targetDuration: z.number().default(180),
-      }))
-      .mutation(async ({ input }) => {
-        // Analyze subtitles using AI
-        const analysis = await analyzeSubtitlesForChapters(
-          input.projectId,
-          input.subtitleContent,
-          input.targetDuration
-        );
-
-        // Create chapters in database
-        await db.createChapters(
-          input.projectId,
-          analysis.chapters.map((ch, idx) => ({
-            title: ch.title,
-            description: ch.description,
-            startTime: ch.startTime,
-            endTime: ch.endTime,
-            order: idx,
-          }))
-        );
-
-        return analysis.chapters;
-      }),
-
-    /**
-     * Get chapters for a project
-     */
-    list: protectedProcedure
-      .input(z.object({
-        projectId: z.number(),
-      }))
-      .query(async ({ input }) => {
-        return db.getProjectChapters(input.projectId);
-      }),
-
-    /**
-     * Update chapter selection
-     */
-    updateSelection: protectedProcedure
-      .input(z.object({
-        chapterId: z.number(),
-        selected: z.boolean(),
-      }))
-      .mutation(async ({ input }) => {
-        return db.updateChapterSelection(input.chapterId, input.selected);
-      }),
-  }),
-
-  // ===== Subtitle Routes =====
-  subtitles: router({
-    /**
-     * Process and translate subtitles
-     */
-    process: protectedProcedure
-      .input(z.object({
-        projectId: z.number(),
-        englishSrtContent: z.string(),
-        targetLanguage: z.string().default("Arabic"),
-      }))
-      .mutation(async ({ input }) => {
-        // Parse English subtitles
-        const englishEntries = parseSRT(input.englishSrtContent);
-
-        // Translate subtitles in batches
-        const translatedEntries = await translateSubtitlesBatch(
-          input.projectId,
-          englishEntries.map(e => ({
-            index: e.index,
-            text: e.text,
-            startTime: e.startTime,
-            endTime: e.endTime,
-          })),
-          input.targetLanguage
-        );
-
-        // Create Arabic subtitle entries
-        const arabicEntries = translatedEntries.map(t => ({
-          index: t.index,
-          startTime: englishEntries[t.index - 1]?.startTime || "00:00:00,000",
-          endTime: englishEntries[t.index - 1]?.endTime || "00:00:05,000",
-          text: t.translatedText,
-        }));
-
-        // Merge bilingual subtitles
-        const bilingualEntries = mergeBilingualSubtitles(englishEntries, arabicEntries);
-        const bilingualSrt = bilingualToSRT(bilingualEntries);
-
-        // Save to database
-        const subtitleRecord = await db.createSubtitle(input.projectId, "bilingual");
-        await db.updateSubtitleContent((subtitleRecord as any).insertId, bilingualSrt);
-
-        return {
-          subtitleId: (subtitleRecord as any).insertId,
-          totalEntries: bilingualEntries.length,
-          bilingualSrt,
-        };
-      }),
-
-    /**
-     * Get subtitles for a project
-     */
-    list: protectedProcedure
-      .input(z.object({
-        projectId: z.number(),
-      }))
-      .query(async ({ input }) => {
-        return db.getProjectSubtitles(input.projectId);
-      }),
-  }),
-
-  // ===== Clipped Video Routes =====
-  clippedVideos: router({
-    /**
-     * Get clipped videos for a project
-     */
-    list: protectedProcedure
-      .input(z.object({
-        projectId: z.number(),
-      }))
-      .query(async ({ input }) => {
-        const chapters = await db.getProjectChapters(input.projectId);
-        const videos = [];
-
-        for (const chapter of chapters) {
-          const video = await db.getChapterClippedVideo(chapter.id);
-          if (video) {
-            videos.push(video);
+        try {
+          const db = await getDb();
+          if (!db) {
+            throw new TRPCError({
+              code: "INTERNAL_SERVER_ERROR",
+              message: "قاعدة البيانات غير متاحة",
+            });
           }
-        }
 
-        return videos;
+          // الحصول على معلومات الفيديو
+          const videoInfo = await videoProcessor.getVideoInfo(input.youtubeUrl);
+
+          // إنشاء مشروع جديد (محاكاة)
+          // في الإنتاج، سيتم حفظه في قاعدة البيانات
+          const projectId = Math.floor(Math.random() * 10000);
+
+          return {
+            projectId,
+            videoInfo,
+          };
+        } catch (error) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `فشل إنشاء المشروع: ${error}`,
+          });
+        }
       }),
+
+    getById: publicProcedure
+      .input(
+        z.object({
+          projectId: z.number(),
+        })
+      )
+      .query(async ({ input }) => {
+        try {
+          // محاكاة الحصول على المشروع
+          return {
+            id: input.projectId,
+            youtubeUrl: "https://www.youtube.com/watch?v=example",
+            videoTitle: "مثال على الفيديو",
+            videoDuration: 600,
+            videoThumbnailUrl: "https://via.placeholder.com/320x180",
+            status: "ready",
+            chapters: [
+              {
+                title: "المقدمة",
+                description: "مقدمة الفيديو",
+                startTime: 0,
+                endTime: 120,
+              },
+              {
+                title: "المحتوى الرئيسي",
+                description: "الجزء الأساسي من الفيديو",
+                startTime: 120,
+                endTime: 480,
+              },
+              {
+                title: "الخاتمة",
+                description: "ملخص وختام الفيديو",
+                startTime: 480,
+                endTime: 600,
+              },
+            ],
+          };
+        } catch (error) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "المشروع غير موجود",
+          });
+        }
+      }),
+
+    list: publicProcedure.query(async () => {
+      // محاكاة قائمة المشاريع
+      return [
+        {
+          id: 1,
+          videoTitle: "فيديو تعليمي",
+          status: "completed",
+          createdAt: new Date(),
+        },
+      ];
+    }),
   }),
 
-  // ===== Content Summary Routes =====
-  contentSummaries: router({
-    /**
-     * Generate content summaries for a chapter
-     */
-    generate: protectedProcedure
-      .input(z.object({
-        projectId: z.number(),
-        chapterId: z.number(),
-        chapterTitle: z.string(),
-        chapterDescription: z.string(),
-        videoDuration: z.number(),
-      }))
+  // Chapters Router
+  chapters: router({
+    create: publicProcedure
+      .input(
+        z.object({
+          projectId: z.number(),
+          subtitleContent: z.string(),
+          targetDuration: z.number().optional(),
+        })
+      )
       .mutation(async ({ input }) => {
-        const summary = await generateContentSummary(
-          input.projectId,
-          input.chapterTitle,
-          input.chapterDescription,
-          input.videoDuration
-        );
-
-        // Save summaries to database
-        const platforms = ["xiaohongshu", "douyin", "wechat", "twitter"] as const;
-        for (const platform of platforms) {
-          await db.createContentSummary(
-            input.projectId,
-            input.chapterId,
-            platform,
-            summary[platform],
-            summary.hashtags.join(", "),
-            summary.keywords.join(", ")
+        try {
+          // تحليل الترجمات وإنشاء فصول
+          const chapters = await aiService.analyzeTranscript(
+            input.subtitleContent,
+            input.targetDuration || 300
           );
-        }
 
-        return summary;
+          return chapters;
+        } catch (error) {
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: `فشل إنشاء الفصول: ${error}`,
+          });
+        }
       }),
 
-    /**
-     * Get content summaries for a chapter
-     */
-    list: protectedProcedure
-      .input(z.object({
-        chapterId: z.number(),
-      }))
+    analyze: publicProcedure
+      .input(
+        z.object({
+          transcript: z.string(),
+          videoDuration: z.number(),
+        })
+      )
       .query(async ({ input }) => {
-        return db.getChapterContentSummaries(input.chapterId);
+        try {
+          const chapters = await aiService.analyzeTranscript(
+            input.transcript,
+            input.videoDuration
+          );
+
+          return chapters;
+        } catch (error) {
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: `فشل تحليل الترجمات: ${error}`,
+          });
+        }
+      }),
+
+    summarize: publicProcedure
+      .input(
+        z.object({
+          content: z.string(),
+        })
+      )
+      .query(async ({ input }) => {
+        try {
+          const summary = await aiService.summarizeContent(input.content);
+          return { summary };
+        } catch (error) {
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: `فشل إنشاء الملخص: ${error}`,
+          });
+        }
+      }),
+
+    generateSocialMedia: publicProcedure
+      .input(
+        z.object({
+          title: z.string(),
+          description: z.string(),
+        })
+      )
+      .query(async ({ input }) => {
+        try {
+          const content = await aiService.generateSocialMediaContent(
+            input.title,
+            input.description
+          );
+          return content;
+        } catch (error) {
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: `فشل إنشاء محتوى وسائل التواصل: ${error}`,
+          });
+        }
       }),
   }),
 
-  // ===== Processing Log Routes =====
-  processingLogs: router({
-    /**
-     * Get processing logs for a project
-     */
-    list: protectedProcedure
-      .input(z.object({
-        projectId: z.number(),
-      }))
-      .query(async ({ input }) => {
-        return db.getProjectProcessingLogs(input.projectId);
+  // Video Processing Router
+  videos: router({
+    download: publicProcedure
+      .input(
+        z.object({
+          youtubeUrl: z.string().url(),
+          projectId: z.number(),
+        })
+      )
+      .mutation(async ({ input }) => {
+        try {
+          // تحميل الفيديو والترجمات
+          const { videoPath, subtitlesPath } =
+            await videoProcessor.downloadVideo(
+              input.youtubeUrl,
+              `project_${input.projectId}`
+            );
+
+          return {
+            success: true,
+            videoPath,
+            subtitlesPath,
+          };
+        } catch (error) {
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: `فشل تحميل الفيديو: ${error}`,
+          });
+        }
+      }),
+
+    cut: publicProcedure
+      .input(
+        z.object({
+          videoPath: z.string(),
+          chapters: z.array(
+            z.object({
+              title: z.string(),
+              startTime: z.number(),
+              endTime: z.number(),
+              description: z.string(),
+            })
+          ),
+          projectId: z.number(),
+        })
+      )
+      .mutation(async ({ input }) => {
+        try {
+          const outputDir = `/tmp/youtube-clipper/project_${input.projectId}/output`;
+
+          // قص الفيديو حسب الفصول
+          const outputFiles = await videoProcessor.cutVideo(
+            input.videoPath,
+            input.chapters,
+            outputDir
+          );
+
+          return {
+            success: true,
+            files: outputFiles,
+          };
+        } catch (error) {
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: `فشل قص الفيديو: ${error}`,
+          });
+        }
+      }),
+
+    upload: publicProcedure
+      .input(
+        z.object({
+          filePath: z.string(),
+          fileName: z.string(),
+          projectId: z.number(),
+        })
+      )
+      .mutation(async ({ input }) => {
+        try {
+          // رفع الملف إلى التخزين السحابي
+          const { url, key } = await storageService.uploadFile(
+            input.filePath,
+            input.fileName,
+            `project_${input.projectId}`
+          );
+
+          return {
+            success: true,
+            url,
+            key,
+          };
+        } catch (error) {
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: `فشل رفع الملف: ${error}`,
+          });
+        }
+      }),
+  }),
+
+  // AI Service Router
+  ai: router({
+    checkOllama: publicProcedure.query(async () => {
+      try {
+        const available = await aiService.checkOllamaAvailability();
+        return { available };
+      } catch (error) {
+        return { available: false };
+      }
+    }),
+
+    pullModel: publicProcedure
+      .input(
+        z.object({
+          modelName: z.string(),
+        })
+      )
+      .mutation(async ({ input }) => {
+        try {
+          await aiService.pullModel(input.modelName);
+          return { success: true };
+        } catch (error) {
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: `فشل سحب النموذج: ${error}`,
+          });
+        }
       }),
   }),
 });
